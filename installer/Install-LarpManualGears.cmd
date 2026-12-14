@@ -11,13 +11,14 @@ exit /b %ERRORLEVEL%
 
 # LarpCity Manual Gears installer
 #   Double-click:                          menu
-#   Install-LarpManualGears.cmd /install   "<LarpCity folder>" [/quiet]   (keeps your settings)
-#   Install-LarpManualGears.cmd /keys      "<LarpCity folder>"            (install, then choose keys or controller buttons)
+#   Install-LarpManualGears.cmd /install   "<LarpCity folder>" [/quiet]   (asks: default keys or your own; with /quiet, settings stay as they are)
+#   Install-LarpManualGears.cmd /update    "<LarpCity folder>" [/quiet]   (keeps your settings)
+#   Install-LarpManualGears.cmd /keys      "<LarpCity folder>"            (choose keys or controller buttons)
 #   Install-LarpManualGears.cmd /uninstall "<LarpCity folder>" [/quiet]   (/quiet keeps your settings)
 # It copies files into the LarpCity folder and nothing else: no downloads, no registry, no admin rights.
 
 $ErrorActionPreference = 'Stop'
-$Version = '1.0.0'
+$Version = '1.0.1'
 $Here    = Split-Path -Parent $env:LMG_SELF
 $Files   = Join-Path $Here 'files'
 $Mode    = "$env:LMG_A1".ToLower()
@@ -334,7 +335,38 @@ function Choose-Keys($root, $ini) {
     }
 }
 
-# $setup: 'keep' (settings stay as they are) or 'keys' (asks for keys and controller buttons)
+# Only the keys: the mod's files stay as they are, and the game may be running (the mod reads the ini again by itself).
+function Change-Keys($root) {
+    $ini = Join-Path $root 'mods\ManualGears.ini'
+    $installed = (Test-Path -LiteralPath (Join-Path $root 'mods\ManualGears.asi')) -or (Test-Path -LiteralPath (Join-Path $root 'bin\plugins\ManualGears.asi'))
+    if (-not $installed) {
+        Say ''
+        Say 'Manual Gears is not installed in this folder yet, so it is installed first.' 'Yellow'
+        Install $root 'keys'
+        return
+    }
+    try {
+        if (-not (Test-Path -LiteralPath $ini)) { Put (Join-Path $Files 'mods\ManualGears.ini') $ini }
+        Choose-Keys $root $ini
+    } catch { Fail $_.Exception.Message }
+    Show-Keys $root $ini
+    if (Test-GameRunning $root) { Say 'The game is running: the new keys work within a few seconds.' 'Green' }
+}
+
+function Show-Keys($root, $ini) {
+    Say ''
+    Say ("Shift up: {0}    Shift down: {1}    Manual on/off: {2}" -f (Get-Ini $ini 'key_up' 'PAGEUP'), (Get-Ini $ini 'key_down' 'PAGEDOWN'), (Get-Ini $ini 'key_toggle' 'END'))
+    $clashes = @(Get-Clashes $root $ini)
+    if ($clashes.Count) {
+        Say ''
+        Say 'Shared keys: these do something else as well, so both would react.' 'Yellow'
+        $clashes | ForEach-Object { Say $_ 'Yellow' }
+        Say 'To change them, run this again and pick "Change keybindings", or edit mods\ManualGears.ini.' 'Yellow'
+    }
+}
+
+# $setup: 'new' (install; asks for default keys or your own), 'keep' (update: settings stay as they are)
+#         or 'keys' (install, then ask for keys and controller buttons)
 function Install($root, $setup) {
     foreach ($need in 'mods\ManualGears.asi', 'mods\ManualGears.ini', 'mods\ManualGears-README.txt', 'vicehook\ViceHook.dll') {
         if (-not (Test-Path -LiteralPath (Join-Path $Files $need))) { Fail "the installer's own file 'files\$need' is missing. Extract the whole zip first, then run this again." }
@@ -354,6 +386,13 @@ function Install($root, $setup) {
     Say ''
 
     $ini = Join-Path $mods 'ManualGears.ini'
+    $keys = $(if ($setup -eq 'keys') { 'choose' } else { 'keep' })
+    if ($setup -eq 'new' -and -not $Quiet) {
+        $keys = @('default', 'choose')[(Ask 'Key bindings' @('Default: Page Up / Page Down to shift, End for manual on/off', 'Set them myself: press the key or controller button for each action')) - 1]
+    }
+    if ($setup -eq 'keep' -and -not (Test-Path -LiteralPath (Join-Path $mods 'ManualGears.asi')) -and -not (Test-Path -LiteralPath (Join-Path $root 'bin\plugins\ManualGears.asi'))) {
+        Say 'Manual Gears was not installed here before: this is a new install.' 'Yellow'
+    }
     try {
         if (-not $hasVise -and -not $hasViceHook) {
             Put (Join-Path $Files 'vicehook\ViceHook.dll') (Join-Path $mods 'ViceHook.dll')
@@ -365,21 +404,17 @@ function Install($root, $setup) {
         Put (Join-Path $Files 'mods\ManualGears-README.txt') (Join-Path $mods 'ManualGears-README.txt')
         if (Test-Path -LiteralPath $ini) { Say "  kept       $ini (your settings)" 'DarkGray' }
         else { Put (Join-Path $Files 'mods\ManualGears.ini') $ini }
-        if ($setup -eq 'keys') { Choose-Keys $root $ini }
+        if ($keys -eq 'default') {
+            foreach ($d in @(@('key_up', 'PAGEUP'), @('key_down', 'PAGEDOWN'), @('key_toggle', 'END'))) { if ((Get-Ini $ini $d[0] '') -ne $d[1]) { Set-Ini $ini $d[0] $d[1] } }
+        }
+        if ($keys -eq 'choose') { Choose-Keys $root $ini }
     } catch {
         Fail "$($_.Exception.Message). The install is incomplete: close the game and anything using these files, then run this again."
     }
 
     Say ''
     Say 'Done. Start the game and get in a car.' 'Green'
-    Say ("Shift up: {0}    Shift down: {1}    Manual on/off: {2}" -f (Get-Ini $ini 'key_up' 'PAGEUP'), (Get-Ini $ini 'key_down' 'PAGEDOWN'), (Get-Ini $ini 'key_toggle' 'END'))
-    $clashes = @(Get-Clashes $root $ini)
-    if ($clashes.Count) {
-        Say ''
-        Say 'Shared keys: these do something else as well, so both would react.' 'Yellow'
-        $clashes | ForEach-Object { Say $_ 'Yellow' }
-        Say 'To change them, run this again and pick "Choose keys or controller buttons", or edit mods\ManualGears.ini.' 'Yellow'
-    }
+    Show-Keys $root $ini
     Say 'All settings are in mods\ManualGears.ini; the mod reads changes while the game runs. More in mods\ManualGears-README.txt.'
 }
 
@@ -409,16 +444,16 @@ function Uninstall($root) {
 Say "LarpCity Manual Gears $Version" 'Cyan'
 if (-not $Mode) {
     Say ''
-    Say '  [1] Install or update                      keys: Page Up / Page Down to shift, End for manual on/off;'
-    Say '                                             if you had the mod, your settings stay'
-    Say '  [2] Choose keys or controller buttons      install, then press the key or button for each action'
-    Say '  [3] Uninstall'
+    Say '  [1] Install                 with the default key bindings, or set your own'
+    Say '  [2] Update                  newer files, your previous settings are kept'
+    Say '  [3] Change keybindings      press the key or controller button for each action'
+    Say '  [4] Uninstall'
     Say '  [Q] Quit'
     $pick = Read-Host 'Choose'
-    $Mode = @{ '1' = '/install'; '2' = '/keys'; '3' = '/uninstall' }["$pick".Trim()]
+    $Mode = @{ '1' = '/install'; '2' = '/update'; '3' = '/keys'; '4' = '/uninstall' }["$pick".Trim()]
     if (-not $Mode) { exit 0 }
 }
-if ('/install', '/keys', '/uninstall' -notcontains $Mode) { Fail "unknown option '$Mode'. Use /install, /keys or /uninstall." }
+if ('/install', '/update', '/keys', '/uninstall' -notcontains $Mode) { Fail "unknown option '$Mode'. Use /install, /update, /keys or /uninstall." }
 if ($Mode -eq '/keys' -and $Quiet) { Fail '/keys asks you to press keys, so it cannot be used with /quiet.' }
 if ($Target) {
     $Root = Resolve-Root $Target
@@ -426,5 +461,5 @@ if ($Target) {
 } elseif ($Quiet) { Fail 'with /quiet the LarpCity folder must be given.' }
 else { $Root = Choose-Root }
 
-if ($Mode -eq '/uninstall') { Uninstall $Root } else { Install $Root @{ '/install' = 'keep'; '/keys' = 'keys' }[$Mode] }
+if ($Mode -eq '/uninstall') { Uninstall $Root } elseif ($Mode -eq '/keys') { Change-Keys $Root } else { Install $Root @{ '/install' = 'new'; '/update' = 'keep' }[$Mode] }
 Finish 0

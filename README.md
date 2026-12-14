@@ -39,20 +39,21 @@ Downloads are on the [Releases](https://github.com/Miatafreak-LC-Mods/LarpManual
 
 | Option # | Download | Description |
 |---|---|---|
-| 1 | `LarpManualGears-1.0.0-installer.zip` | **Automatic install.** Detects your script hook, installs the mod for it, and adds ViceHook 0.9.0 only if you have no script hook at all. Can set the keys and controller buttons by pressing them.<br><br>Extract the zip and run `Install-LarpManualGears.cmd`. |
-| 2 | `LarpManualGears-1.0.0.zip` | **Manual install.** Mod only; needs VISE (`bin\vise_core.dll`) or ViceHook (`mods\ViceHook.dll`) already installed. |
+| 1 | `LarpManualGears-1.0.1-installer.zip` | **Automatic install.** Detects your script hook, installs the mod for it, and adds ViceHook 0.9.0 only if you have no script hook at all. Can set the keys and controller buttons by pressing them.<br><br>Extract the zip and run `Install-LarpManualGears.cmd`. |
+| 2 | `LarpManualGears-1.0.1.zip` | **Manual install.** Mod only; needs VISE (`bin\vise_core.dll`) or ViceHook (`mods\ViceHook.dll`) already installed. |
 
 ### Option 1: what the installer does
 
 - Finds the LarpCity folder (or asks for it) and refuses to run while the game is open.
 - Menu:
-  - **Install or update**: default keys on a new install; an existing `ManualGears.ini` is kept.
-  - **Choose keys or controller buttons**: installs, then asks you to press the key or button for shift up, shift down and manual on/off. More than one per action is possible. It warns when the game or another mod already uses the one you pressed.
+  - **Install**: installs the mod, then asks for the default key bindings or your own (press the key or button for each action).
+  - **Update**: newer files; an existing `ManualGears.ini` is kept as it is.
+  - **Change keybindings**: asks you to press the key or controller button for shift up, shift down and manual on/off. More than one per action is possible. It warns when the game or another mod already uses the one you pressed. Works while the game runs.
   - **Uninstall**: removes the mod's files; asks before deleting your settings. Script hooks are never removed.
 - Script hook handling: VISE found, or ViceHook found: left as it is. Neither found: ViceHook 0.9.0 is added. A second script hook is never installed.
 - After installing it lists keys that something else also uses.
 - Only copies files into the LarpCity folder: no downloads, no registry changes, no admin rights. It is a plain-text script; its source is [`installer/Install-LarpManualGears.cmd`](installer/Install-LarpManualGears.cmd).
-- Command line: `/install "<LarpCity folder>" [/quiet]`, `/keys "<LarpCity folder>"`, `/uninstall "<LarpCity folder>" [/quiet]`.
+- Command line: `/install "<LarpCity folder>" [/quiet]`, `/update "<LarpCity folder>" [/quiet]`, `/keys "<LarpCity folder>"`, `/uninstall "<LarpCity folder>" [/quiet]`.
 - Windows may show a "Windows protected your PC" prompt for a downloaded script (More info > Run anyway). To avoid running a script, use option 2.
 
 ### Option 2: where the files go
