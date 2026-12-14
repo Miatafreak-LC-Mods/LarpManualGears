@@ -1,0 +1,41 @@
+LarpCity Manual Gears
+=====================
+
+Lets you pick the gear of the car you drive. The car holds that gear until you shift.
+
+In the game
+-----------
+  Manual on/off   End          (a car starts as an automatic)
+  Shift up        Page Up
+  Shift down      Page Down
+  Reverse         stop, then hold the brake, as without the mod.
+                  Driving forwards again starts in 1st.
+While manual is on, "MANUAL 3" is shown at the top left (game in a window or borderless).
+Leaving the car or switching manual off gives the automatic gearbox back.
+
+Settings: mods\ManualGears.ini
+------------------------------
+The mod reads the file again a few seconds after you save it; no restart needed.
+  key_up, key_down, key_toggle   keys and controller buttons; several separated by commas,
+                                 for example key_up=PAGEUP, PAD_RB
+  key_brake                      your keyboard brake key (the left trigger always counts)
+  start                          auto, or manual = manual as soon as you sit in a car
+  overlay                        on / off: the MANUAL text
+  text_x, text_y, text_size      where the text sits and how big it is
+  notify                         1 / 0: the message when manual goes on or off
+  enabled                        0 switches the mod off
+Key and button names are listed at the top of the ini. To set them by pressing them, run the
+installer again and pick "Choose keys or controller buttons".
+
+Controllers
+-----------
+A controller button keeps what it already does in the game, so pick one you do not need while
+driving. Extra paddles (Xbox Elite, back buttons) are not buttons of their own: map the paddle to
+a keyboard key in the controller's own app, then use that key here.
+
+Files
+-----
+  mods\ManualGears.asi           the mod (loaded by ViceHook)
+  bin\plugins\ManualGears.asi    the same file (loaded by VISE); only one of the two runs
+  mods\ManualGears.ini           your settings
+Log lines start with "ManualGears:" in bin\vise.log (VISE) or mods\ViceHook.log (ViceHook).

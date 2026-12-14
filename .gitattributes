@@ -1,0 +1,3 @@
+*.cmd text eol=crlf
+installer/*.txt text eol=crlf
+*.ini text eol=crlf

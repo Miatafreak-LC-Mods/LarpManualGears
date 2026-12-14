@@ -1,0 +1,5 @@
+# build output and the packaged zips
+build/
+dist/
+# the ViceHook SDK is not ours: get it from the ViceHook project (see README)
+sdk/
