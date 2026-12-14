@@ -18,7 +18,7 @@ exit /b %ERRORLEVEL%
 # It copies files into the LarpCity folder and nothing else: no downloads, no registry, no admin rights.
 
 $ErrorActionPreference = 'Stop'
-$Version = '1.0.3-beta'
+$Version = '1.0.3-beta2'
 $Here    = Split-Path -Parent $env:LMG_SELF
 $Files   = Join-Path $Here 'files'
 $Mode    = "$env:LMG_A1".ToLower()
@@ -215,6 +215,7 @@ function Get-Pressed {
     for ($vk = 8; $vk -lt 0xE0; $vk++) {
         if ($vk -ge 0xA0 -and $vk -le 0xA5) { continue }          # left/right Shift, Ctrl, Alt: reported as SHIFT, CTRL, ALT
         if ($vk -eq 0x5B -or $vk -eq 0x5C) { continue }            # Windows keys
+        if ($vk -ge 0xC3 -and $vk -le 0xDA) { continue }           # Windows' own key codes for controller buttons: the controller is read below
         if ([Lmg.Native]::GetAsyncKeyState($vk) -band 0x8000) { $held += (Get-KeyName $vk) }
     }
     $pad = [Lmg.Native]::Pad()

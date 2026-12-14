@@ -34,7 +34,7 @@ static ManualGearsState* OpenState() {
 }
 
 // ---- settings ----------------------------------------------------------------------------------
-static const char kVersion[] = "1.0.3-beta";
+static const char kVersion[] = "1.0.3-beta2";
 
 // One action's keys and controller buttons: up to four alternatives, any of which triggers it. An alternative is
 // one key or button, or up to three that must be held together (PAD_RB+PAD_X). A code below kPad is a
