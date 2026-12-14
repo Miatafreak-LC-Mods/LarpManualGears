@@ -88,12 +88,14 @@ Downloads are on the [Releases](https://github.com/Miatafreak-LC-Mods/LarpManual
 | `overlay` | `on` | `off` hides the on-screen overlay |
 | `text_x`, `text_y`, `text_size` | `0.02`, `0.03`, `0.028` | overlay position and text height, 0..1 of the game window |
 | `notify` | `1` | message when manual goes on or off |
+| `hide_combo` | `1` | in a combination, the later buttons do not reach the game (VISE only); `0` = the game sees every button |
 
 - Key names: `PAGEUP PAGEDOWN END HOME INSERT DELETE UP DOWN LEFT RIGHT SPACE TAB PAUSE`, `F1`..`F24`, `NUM0`..`NUM9`, `NUMADD NUMSUBTRACT NUMMULTIPLY NUMDIVIDE`, `LBRACKET RBRACKET BACKSLASH SLASH COMMA PERIOD MINUS PLUS`, a letter or digit, or a virtual-key code such as `0x21`.
 - Button names: `PAD_A PAD_B PAD_X PAD_Y PAD_LB PAD_RB PAD_LT PAD_RT PAD_UP PAD_DOWN PAD_LEFT PAD_RIGHT PAD_L3 PAD_R3 PAD_START PAD_BACK`.
 - Several per action, separated by commas: `key_up=PAGEUP, PAD_RB`. `NONE` = nothing.
 - Held together, joined with `+`: `key_up=PAD_RB+PAD_X` (hold RB, press X). Up to three keys or buttons per combination. When two actions are pressed at once, the one with more keys held wins, so `PAD_RB+PAD_X` and plain `PAD_X` can be bound to different actions.
-- A controller button keeps its function in the game. Extra paddles (Xbox Elite, back buttons) are not separate buttons: map the paddle to a keyboard key in the controller's own app and bind that key.
+- **Combinations and the game's own actions** (`hide_combo`): with `PAD_RB+PAD_Y`, while RB is held Y is hidden from the game, so it shifts without also leaving the vehicle. This uses the button mask of VISE's controller layer (`bin\xinput1_4.dll`) and has no effect under ViceHook alone. The first button of a combination and single-button bindings are not hidden.
+- A single controller button keeps its function in the game. Extra paddles (Xbox Elite, back buttons) are not separate buttons: map the paddle to a keyboard key in the controller's own app and bind that key.
 
 ### Troubleshooting
 
@@ -103,7 +105,7 @@ Downloads are on the [Releases](https://github.com/Miatafreak-LC-Mods/LarpManual
 ## Upcoming Features
 
 - Verification under ViceHook.
-- Option to block a bound key or button from reaching the game.
+- Option to hide single-button bindings from the game as well.
 
 ## Building from Source
 

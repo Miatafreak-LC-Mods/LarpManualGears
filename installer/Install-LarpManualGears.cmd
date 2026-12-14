@@ -18,7 +18,7 @@ exit /b %ERRORLEVEL%
 # It copies files into the LarpCity folder and nothing else: no downloads, no registry, no admin rights.
 
 $ErrorActionPreference = 'Stop'
-$Version = '1.0.3-beta2'
+$Version = '1.0.3-beta3'
 $Here    = Split-Path -Parent $env:LMG_SELF
 $Files   = Join-Path $Here 'files'
 $Mode    = "$env:LMG_A1".ToLower()
@@ -311,11 +311,13 @@ function Choose-Keys($root, $ini) {
     Say ''
     Say 'Keys and controller buttons' 'White'
     Say 'For each action, press the keyboard key or controller button you want. Good to know:'
-    Say '  - A controller button also keeps what it already does in the game, so pick one you do not need while driving.'
+    Say '  - A single controller button also keeps what it already does in the game, so pick one you do not need while driving.'
     Say '  - Extra paddles (Xbox Elite, back buttons) are not buttons of their own. Map the paddle to a keyboard key'
     Say '    in the controller''s own app first, then press the paddle here.'
     Say '  - The left trigger is the brake and reverse; do not use it for shifting.'
     Say '  - Two or three together (for example RB + X): hold the first, press the others, then let go of all of them.'
+    Say '    In the game, with VISE, the later buttons then only shift: X does not also do what X normally does.'
+    Say '    The first button (RB) still does its normal thing, so pick a first button that is harmless while driving.'
     $chosen = @{}
     foreach ($a in @(@('key_up', 'PAGEUP', 'Shift up'), @('key_down', 'PAGEDOWN', 'Shift down'), @('key_toggle', 'END', 'Manual on/off'))) {
         $key = $a[0]; $current = Get-Ini $ini $key $a[1]

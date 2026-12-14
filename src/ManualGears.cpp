@@ -34,7 +34,7 @@ static ManualGearsState* OpenState() {
 }
 
 // ---- settings ----------------------------------------------------------------------------------
-static const char kVersion[] = "1.0.3-beta2";
+static const char kVersion[] = "1.0.3-beta3";
 
 // One action's keys and controller buttons: up to four alternatives, any of which triggers it. An alternative is
 // one key or button, or up to three that must be held together (PAD_RB+PAD_X). A code below kPad is a
@@ -54,6 +54,7 @@ struct Settings {
     int  indicator = 1;            // 0 off, 1 text while manual is on
     float textX = 0.02f, textY = 0.03f, textSize = 0.028f;
     bool notify = true;            // a short message when manual goes on or off
+    bool hideCombo = true;         // the later buttons of a combination do not reach the game (VISE only)
 };
 static Settings g_set;
 static char g_iniPath[MAX_PATH] = {};
@@ -110,6 +111,7 @@ static const char kDefaultIni[] =
     ";          PAD_L3 PAD_R3 PAD_START PAD_BACK. A button keeps what it already does in the game.\r\n"
     "; Several can share an action, separated by commas: key_up=PAGEUP, PAD_RB.  NONE = nothing.\r\n"
     "; Held together, joined with +: key_up=PAD_RB+PAD_X (hold RB, press X). Up to three per combination.\r\n"
+    "; While the first button is held, the others do not reach the game (hide_combo below).\r\n"
     "; Extra paddles (Elite, back buttons) are not buttons of their own: map them to a key or a button\r\n"
     "; in the controller's own app and use that here.\r\n"
     "\r\n"
@@ -133,7 +135,10 @@ static const char kDefaultIni[] =
     "text_y=0.03\r\n"
     "text_size=0.028\r\n"
     "; 1 = a short message when manual goes on or off\r\n"
-    "notify=1\r\n";
+    "notify=1\r\n"
+    "; 1 = in a combination such as PAD_RB+PAD_Y, Y does not also do its own thing in the game while RB is held.\r\n"
+    ";     Works with VISE. The first button (RB) still does what it always does. 0 = the game sees every button.\r\n"
+    "hide_combo=1\r\n";
 
 static void Log(const char* fmt, ...) {
     char line[256] = "ManualGears: ";
@@ -191,6 +196,7 @@ static bool LoadIni() {
         else if (!_stricmp(p, "text_y")) s.textY = (float)atof(v);
         else if (!_stricmp(p, "text_size")) s.textSize = (float)atof(v);
         else if (!_stricmp(p, "notify")) s.notify = atoi(v) != 0;
+        else if (!_stricmp(p, "hide_combo")) s.hideCombo = atoi(v) != 0;
     }
     fclose(f);
     if (!(s.textSize > 0.005f && s.textSize < 0.2f)) s.textSize = 0.028f;
@@ -271,26 +277,46 @@ static bool GameHasFocus() {
 static bool KeyDown(int vk) { return vk > 0 && (GetAsyncKeyState(vk) & 0x8000) != 0; }
 struct Edge { bool was = false; bool hit(bool now) { bool h = now && !was; was = now; return h; } };
 
-// Every controller, merged: from the script hook when it has getPadState, otherwise from XInput itself.
+// Every controller, merged. Under VISE the game reads controllers through VISE's own xinput1_4.dll, which can hide
+// buttons from the game (see HideFromGame) and gives the unhidden state; otherwise the script hook's getPadState,
+// and without that XInput itself.
 typedef DWORD (WINAPI* XInputGetState_t)(DWORD, void*);
+typedef void (WINAPI* SetSuppress_t)(WORD);
+typedef WORD (WINAPI* GetSuppress_t)();
 static VhPad g_pad = {};
-static void ReadPad() {
-    VhPad pad = {};
-    if (!getPadState(&pad)) {
-        static XInputGetState_t get = nullptr; static bool looked = false;
-        if (!looked) {
-            looked = true;
-            HMODULE x = GetModuleHandleA("xinput1_4.dll"); if (!x) x = LoadLibraryA("xinput1_4.dll");
-            if (x) get = (XInputGetState_t)GetProcAddress(x, "XInputGetState");
-        }
-        if (get) for (DWORD i = 0; i < 4; i++) {
-            struct { DWORD packet; WORD buttons; BYTE lt, rt; SHORT lx, ly, rx, ry; } st = {};
-            if (get(i, &st) != 0) continue;
-            pad.buttons |= st.buttons;
-            if (st.lt > pad.leftTrigger) pad.leftTrigger = st.lt;
-            if (st.rt > pad.rightTrigger) pad.rightTrigger = st.rt;
-        }
+static XInputGetState_t g_xiGet = nullptr, g_xiRaw = nullptr;
+static SetSuppress_t g_setSuppress = nullptr;
+static GetSuppress_t g_getSuppress = nullptr;
+static void FindPadLayer() {
+    static bool looked = false;
+    if (looked) return;
+    looked = true;
+    HMODULE x = GetModuleHandleA("xinput1_4.dll"); if (!x) x = LoadLibraryA("xinput1_4.dll");
+    if (!x) return;
+    g_xiGet = (XInputGetState_t)GetProcAddress(x, "XInputGetState");
+    g_xiRaw = (XInputGetState_t)GetProcAddress(x, "vise_xinput_get_raw_state");
+    g_setSuppress = (SetSuppress_t)GetProcAddress(x, "vise_xinput_set_suppress_mask");
+    g_getSuppress = (GetSuppress_t)GetProcAddress(x, "vise_xinput_get_suppress_mask");
+    if (!g_xiRaw || !g_setSuppress || !g_getSuppress) { g_xiRaw = nullptr; g_setSuppress = nullptr; g_getSuppress = nullptr; }
+}
+static bool ReadXInput(XInputGetState_t get, VhPad* pad) {
+    bool any = false;
+    for (DWORD i = 0; i < 4; i++) {
+        struct { DWORD packet; WORD buttons; BYTE lt, rt; SHORT lx, ly, rx, ry; } st = {};
+        if (get(i, &st) != 0) continue;
+        any = true;
+        pad->buttons |= st.buttons;
+        if (st.lt > pad->leftTrigger) pad->leftTrigger = st.lt;
+        if (st.rt > pad->rightTrigger) pad->rightTrigger = st.rt;
     }
+    return any;
+}
+static void ReadPad() {
+    FindPadLayer();
+    VhPad pad = {};
+    if (g_xiRaw && ReadXInput(g_xiRaw, &pad)) { g_pad = pad; return; }      // what the controller really sends, hidden buttons included
+    pad = {};
+    if (!getPadState(&pad) && g_xiGet) ReadXInput(g_xiGet, &pad);
     g_pad = pad;
 }
 static bool CodeDown(int c) {
@@ -310,6 +336,37 @@ static int BindDown(const Bind& b) {
     }
     return best;
 }
+// The controller buttons to hide from the game this tick, so that the second button of a combination does not also do
+// its own thing in the game (RB+Y: Y would leave the vehicle). While a first button of a combination is held, the
+// combination's other buttons are hidden before they are pressed; a button the game has already seen stays visible.
+// A hidden button stays hidden until it is let go, whatever else is released first. prev = what was hidden last tick.
+static WORD HideMask(const Bind* const binds[], int count, WORD prev) {
+    const WORD raw = g_pad.buttons;
+    WORD hide = 0;
+    for (int a = 0; a < count; a++) for (int i = 0; i < binds[a]->n; i++) {
+        if (binds[a]->len[i] < 2) continue;
+        WORD bits = 0; bool other = false;                    // other: a key or trigger of the combination is held
+        for (int k = 0; k < binds[a]->len[i]; k++) {
+            const int c = binds[a]->code[i][k];
+            const WORD bit = c >= kPad ? kPadBits[c - kPad] : 0;
+            if (bit) bits |= bit; else if (CodeDown(c)) other = true;
+        }
+        const WORD held = raw & bits;
+        if (other) hide |= bits;
+        else if (held & ~prev) hide |= bits & ~(held & ~prev);      // only while a button the game can see is held
+    }
+    return hide | (prev & raw);
+}
+// Applies it through VISE's controller layer, leaving bits other mods have hidden alone. Without that layer: nothing.
+static WORD g_hidden = 0;
+static void HideFromGame(WORD hide) {
+    if (!g_setSuppress) { g_hidden = 0; return; }
+    if (hide == g_hidden) return;
+    const WORD now = g_getSuppress();
+    g_setSuppress((WORD)((now & ~g_hidden) | hide));
+    g_hidden = hide;
+}
+
 static bool BrakeHeld() { return BindDown(g_set.keyBrake) > 0 || g_pad.leftTrigger > 80; }
 
 // ---- the gearbox ---------------------------------------------------------------------------------
@@ -317,6 +374,8 @@ static void SetRange(Vehicle veh, int highest, int lowest) { vh::invoke<void>(kS
 
 static void ScriptMain() {
     Log("version %s started", kVersion);
+    FindPadLayer();
+    Log(g_setSuppress ? "combination buttons can be hidden from the game (VISE controller layer found)" : "combination buttons cannot be hidden from the game here (no VISE controller layer)");
     FindIni();
     LoadIni();
     bool manual = false, backing = false, reversed = false;
@@ -342,6 +401,10 @@ static void ScriptMain() {
         const bool inCar = veh.valid();
         const bool focus = GameHasFocus();
         ReadPad();
+        {
+            const Bind* const binds[] = { &g_set.keyUp, &g_set.keyDown, &g_set.keyToggle };
+            HideFromGame(g_set.enabled && g_set.hideCombo && inCar && focus ? HideMask(binds, 3, g_hidden) : 0);
+        }
         // Of the three actions only the one with the most keys held counts: with up = PAD_RB+PAD_X and down = PAD_X,
         // holding both shifts up only.
         const int dUp = focus ? BindDown(g_set.keyUp) : 0, dDown = focus ? BindDown(g_set.keyDown) : 0, dToggle = focus ? BindDown(g_set.keyToggle) : 0;

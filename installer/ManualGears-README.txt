@@ -30,8 +30,9 @@ installer again and pick "Choose keys or controller buttons".
 
 Controllers
 -----------
-A controller button keeps what it already does in the game, so pick one you do not need while
-driving. Extra paddles (Xbox Elite, back buttons) are not buttons of their own: map the paddle to
+A single controller button keeps what it already does in the game, so pick one you do not need
+while driving. In a combination such as PAD_RB+PAD_Y, Y only shifts while RB is held (with VISE;
+hide_combo=0 switches that off); RB itself still does its normal thing. Extra paddles (Xbox Elite, back buttons) are not buttons of their own: map the paddle to
 a keyboard key in the controller's own app, then use that key here.
 
 Files
