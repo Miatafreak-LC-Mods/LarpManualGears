@@ -23,7 +23,8 @@ Copy-Item (Join-Path $ViceHook 'ViceHook.dll'), (Join-Path $ViceHook 'ViceHook-L
 $b = Join-Path $stage 'manual'
 New-Item -ItemType Directory -Force (Join-Path $b 'mods'), (Join-Path $b 'bin\plugins') | Out-Null
 Copy-Item $asi (Join-Path $b 'mods'); Copy-Item $asi (Join-Path $b 'bin\plugins')
-Copy-Item (Join-Path $root 'installer\ManualGears-README.txt') (Join-Path $b 'mods')
+New-Item -ItemType Directory -Force (Join-Path $b 'mods\ManualGears') | Out-Null
+Copy-Item (Join-Path $root 'installer\ManualGears-README.txt') (Join-Path $b 'mods\ManualGears\README.txt')
 
 $zips = @{ "LarpManualGears-$version-installer.zip" = $a; "LarpManualGears-$version.zip" = $b }
 $sums = foreach ($name in ($zips.Keys | Sort-Object)) {

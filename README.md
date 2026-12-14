@@ -14,7 +14,7 @@
 - **Reverse** as without the mod: stop, then hold the brake. Driving forwards again starts in 1st; a plain stop keeps the selected gear.
 - **Overlay**: `MANUAL 3` in a separate layered window on top of the game (windowed or borderless mode); can be switched off.
 - **Automatic restored** when manual is switched off or the vehicle is left.
-- **Live settings**: `mods\ManualGears.ini` is re-read while the game runs.
+- **Live settings**: `mods\ManualGears\ManualGears.ini` is re-read while the game runs.
 - **Shared state for other mods**: the named mapping `Local\LarpManualGearsState` carries manual on/off, the selected gear and the gear count (`struct ManualGearsState` in [`src/ManualGears.cpp`](src/ManualGears.cpp)).
 
 ### Coexistence with other mods
@@ -51,6 +51,7 @@ Downloads are on the [Releases](https://github.com/Miatafreak-LC-Mods/LarpManual
   - **Change keybindings**: asks you to press the key or controller button for shift up, shift down and manual on/off. Combinations (hold one, press another) and more than one binding per action are possible. It warns when the game or another mod already uses the one you pressed. Works while the game runs.
   - **Uninstall**: removes the mod's files; asks before deleting your settings. Script hooks are never removed.
 - Script hook handling: VISE found, or ViceHook found: left as it is. Neither found: ViceHook 0.9.0 is added. A second script hook is never installed.
+- Files: the plugin goes to `bin\plugins` for VISE and to `mods` for ViceHook; settings and readme go to `mods\ManualGears\`. Update moves settings from the older loose `mods\ManualGears.ini` into that folder.
 - After installing it lists keys that something else also uses.
 - Only copies files into the LarpCity folder: no downloads, no registry changes, no admin rights. It is a plain-text script; its source is [`installer/Install-LarpManualGears.cmd`](installer/Install-LarpManualGears.cmd).
 - Command line: `/install "<LarpCity folder>" [/quiet]`, `/update "<LarpCity folder>" [/quiet]`, `/keys "<LarpCity folder>"`, `/uninstall "<LarpCity folder>" [/quiet]`.
@@ -62,11 +63,13 @@ Downloads are on the [Releases](https://github.com/Miatafreak-LC-Mods/LarpManual
 
 ```
 <LarpCity root>\
-  mods\ManualGears.asi           the plugin (loaded by ViceHook)
-  bin\plugins\ManualGears.asi    the same plugin (loaded by VISE)
-  mods\ManualGears-README.txt
-  mods\ManualGears.ini           settings; written by the plugin on first run
+  bin\plugins\ManualGears.asi           the plugin, for VISE
+  mods\ManualGears.asi                  the same plugin, for ViceHook (it loads plugins from beside ViceHook.dll)
+  mods\ManualGears\README.txt
+  mods\ManualGears\ManualGears.ini      settings; written by the plugin on first run
 ```
+
+- Keep only the `.asi` that matches your script hook; with both present a named mutex still keeps a single instance running.
 
 ### Steps
 
@@ -76,7 +79,7 @@ Downloads are on the [Releases](https://github.com/Miatafreak-LC-Mods/LarpManual
 
 ## Settings
 
-`mods\ManualGears.ini`:
+`mods\ManualGears\ManualGears.ini`:
 
 | Key | Default | Meaning |
 |---|---|---|

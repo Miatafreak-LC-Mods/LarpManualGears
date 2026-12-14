@@ -18,7 +18,7 @@ exit /b %ERRORLEVEL%
 # It copies files into the LarpCity folder and nothing else: no downloads, no registry, no admin rights.
 
 $ErrorActionPreference = 'Stop'
-$Version = '1.0.3-beta3'
+$Version = '1.0.3-beta4'
 $Here    = Split-Path -Parent $env:LMG_SELF
 $Files   = Join-Path $Here 'files'
 $Mode    = "$env:LMG_A1".ToLower()
@@ -237,7 +237,7 @@ function Read-Press($prompt) {
             if (-not "$typed".Trim()) { return $null }
             $parts = @("$typed".Split('+') | ForEach-Object { Test-KeyName $_ })
             if ($parts.Count -le 3 -and $parts -notcontains $null -and $parts -notcontains 'NONE') { return ($parts -join '+') }
-            Say '  That name is not known. Names are listed at the top of mods\ManualGears.ini.' 'Yellow'
+            Say '  That name is not known. Names are listed at the top of mods\ManualGears\ManualGears.ini.' 'Yellow'
         }
     }
     Write-Host "$prompt " -NoNewline -ForegroundColor White
@@ -349,7 +349,7 @@ function Choose-Keys($root, $ini) {
 
 # Only the keys: the mod's files stay as they are, and the game may be running (the mod reads the ini again by itself).
 function Change-Keys($root) {
-    $ini = Join-Path $root 'mods\ManualGears.ini'
+    $ini = Join-Path $root 'mods\ManualGears\ManualGears.ini'
     $installed = (Test-Path -LiteralPath (Join-Path $root 'mods\ManualGears.asi')) -or (Test-Path -LiteralPath (Join-Path $root 'bin\plugins\ManualGears.asi'))
     if (-not $installed) {
         Say ''
@@ -358,6 +358,7 @@ function Change-Keys($root) {
         return
     }
     try {
+        Move-OldFiles $root
         if (-not (Test-Path -LiteralPath $ini)) { Put (Join-Path $Files 'mods\ManualGears.ini') $ini }
         Choose-Keys $root $ini
     } catch { Fail $_.Exception.Message }
@@ -374,8 +375,28 @@ function Show-Keys($root, $ini) {
         Say ''
         Say 'Shared keys: these do something else as well, so both would react.' 'Yellow'
         $clashes | ForEach-Object { Say $_ 'Yellow' }
-        Say 'To change them, run this again and pick "Change keybindings", or edit mods\ManualGears.ini.' 'Yellow'
+        Say 'To change them, run this again and pick "Change keybindings", or edit mods\ManualGears\ManualGears.ini.' 'Yellow'
     }
+}
+
+# Versions before 1.0.3 kept the settings and the readme loose in mods. They move into mods\ManualGears.
+function Move-OldFiles($root) {
+    $mods = Join-Path $root 'mods'
+    $own = Join-Path $mods 'ManualGears'
+    $oldIni = Join-Path $mods 'ManualGears.ini'
+    $ini = Join-Path $own 'ManualGears.ini'
+    if (Test-Path -LiteralPath $oldIni) {
+        if (-not (Test-Path -LiteralPath $own)) { [void](New-Item -ItemType Directory -Path $own -Force) }
+        if (-not (Test-Path -LiteralPath $ini)) { Move-Item -LiteralPath $oldIni -Destination $ini; Say "  moved      $oldIni -> mods\ManualGears (your settings)" }
+        elseif (Same-File $oldIni $ini) { Remove-Item -LiteralPath $oldIni -Force; Say "  removed    $oldIni (same as the one in mods\ManualGears)" }
+        else {
+            $spare = Join-Path $own 'ManualGears.old.ini'
+            Move-Item -LiteralPath $oldIni -Destination $spare -Force
+            Say "  moved      $oldIni -> mods\ManualGears\ManualGears.old.ini (not used; the settings in mods\ManualGears stay)"
+        }
+    }
+    $oldReadme = Join-Path $mods 'ManualGears-README.txt'
+    if (Test-Path -LiteralPath $oldReadme) { Remove-Item -LiteralPath $oldReadme -Force; Say "  removed    $oldReadme (now mods\ManualGears\README.txt)" }
 }
 
 # $setup: 'new' (install; asks for default keys or your own, how vehicles start, and the overlay), 'keep' (update: settings stay as they are)
@@ -398,7 +419,7 @@ function Install($root, $setup) {
     else                  { Say 'Script hook: none found. ViceHook 0.9.0 is added (mods\ViceHook.dll).' 'Green' }
     Say ''
 
-    $ini = Join-Path $mods 'ManualGears.ini'
+    $ini = Join-Path $mods 'ManualGears\ManualGears.ini'
     $keys = $(if ($setup -eq 'keys') { 'choose' } else { 'keep' })
     $options = @{}
     if ($setup -eq 'new' -and -not $Quiet) {
@@ -414,10 +435,14 @@ function Install($root, $setup) {
             Put (Join-Path $Files 'vicehook\ViceHook.dll') (Join-Path $mods 'ViceHook.dll')
             Put (Join-Path $Files 'vicehook\ViceHook-LICENSE.txt') (Join-Path $mods 'ViceHook-LICENSE.txt')
         }
-        Put (Join-Path $Files 'mods\ManualGears.asi') (Join-Path $mods 'ManualGears.asi')
+        # The plugin goes where the script hook loads it from: bin\plugins for VISE, mods (beside ViceHook.dll) for ViceHook.
         $visePlugin = Join-Path $root 'bin\plugins\ManualGears.asi'
+        $hookPlugin = Join-Path $mods 'ManualGears.asi'
         if ($hasVise -or (Test-Path -LiteralPath $visePlugin)) { Put (Join-Path $Files 'mods\ManualGears.asi') $visePlugin }
-        Put (Join-Path $Files 'mods\ManualGears-README.txt') (Join-Path $mods 'ManualGears-README.txt')
+        if ($hasViceHook -or -not $hasVise) { Put (Join-Path $Files 'mods\ManualGears.asi') $hookPlugin }
+        elseif (Test-Path -LiteralPath $hookPlugin) { Remove-Item -LiteralPath $hookPlugin -Force; Say "  removed    $hookPlugin (only ViceHook loads it from there; VISE uses bin\plugins)" }
+        Move-OldFiles $root
+        Put (Join-Path $Files 'mods\ManualGears-README.txt') (Join-Path $mods 'ManualGears\README.txt')
         if (Test-Path -LiteralPath $ini) { Say "  kept       $ini (your settings)" 'DarkGray' }
         else { Put (Join-Path $Files 'mods\ManualGears.ini') $ini }
         foreach ($o in 'start', 'overlay') { if ($options.ContainsKey($o) -and (Get-Ini $ini $o '') -ne $options[$o]) { Set-Ini $ini $o $options[$o] } }
@@ -432,7 +457,7 @@ function Install($root, $setup) {
     Say ''
     Say 'Done. Start the game and get in a car.' 'Green'
     Show-Keys $root $ini
-    Say 'All settings are in mods\ManualGears.ini; the mod reads changes while the game runs. More in mods\ManualGears-README.txt.'
+    Say 'All settings are in mods\ManualGears\ManualGears.ini; the mod reads changes while the game runs. More in mods\ManualGears\README.txt.'
 }
 
 function Uninstall($root) {
@@ -443,16 +468,19 @@ function Uninstall($root) {
     Say "  $root"
     Say ''
     try {
-        foreach ($f in (Join-Path $mods 'ManualGears.asi'), (Join-Path $root 'bin\plugins\ManualGears.asi'), (Join-Path $mods 'ManualGears-README.txt')) {
+        Move-OldFiles $root
+        $own = Join-Path $mods 'ManualGears'
+        foreach ($f in (Join-Path $mods 'ManualGears.asi'), (Join-Path $root 'bin\plugins\ManualGears.asi'), (Join-Path $own 'README.txt')) {
             if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force; Say "  removed    $f" }
         }
-        $ini = Join-Path $mods 'ManualGears.ini'
+        $ini = Join-Path $own 'ManualGears.ini'
         if (Test-Path -LiteralPath $ini) {
             $all = $false
-            if (-not $Quiet) { $all = YesNo 'Also delete your settings (mods\ManualGears.ini)?' }
+            if (-not $Quiet) { $all = YesNo 'Also delete your settings (mods\ManualGears\ManualGears.ini)?' }
             if ($all) { Remove-Item -LiteralPath $ini -Force; Say "  removed    $ini" }
             else { Say "  kept       $ini (your settings)" 'DarkGray' }
         }
+        if ((Test-Path -LiteralPath $own) -and -not @(Get-ChildItem -LiteralPath $own -Force).Count) { Remove-Item -LiteralPath $own -Force; Say "  removed    $own" }
     } catch { Fail $_.Exception.Message }
     Say ''
     Say 'Done. ViceHook and VISE were not touched: other mods may use them.' 'Green'

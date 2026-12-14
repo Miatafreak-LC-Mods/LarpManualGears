@@ -34,7 +34,7 @@ static ManualGearsState* OpenState() {
 }
 
 // ---- settings ----------------------------------------------------------------------------------
-static const char kVersion[] = "1.0.3-beta3";
+static const char kVersion[] = "1.0.3-beta4";
 
 // One action's keys and controller buttons: up to four alternatives, any of which triggers it. An alternative is
 // one key or button, or up to three that must be held together (PAD_RB+PAD_X). A code below kPad is a
@@ -147,18 +147,26 @@ static void Log(const char* fmt, ...) {
 }
 
 static void FindIni() {
-    // <root>\bin\larp.exe -> <root>\mods\ManualGears.ini
+    // <root>\bin\larp.exe -> <root>\mods\ManualGears\ManualGears.ini
     char exe[MAX_PATH];
     if (!GetModuleFileNameA(nullptr, exe, sizeof exe)) return;
     char* s = strrchr(exe, '\\'); if (!s) return; *s = 0;
     s = strrchr(exe, '\\'); if (!s) return; *s = 0;
-    snprintf(g_iniPath, sizeof g_iniPath, "%s\\mods", exe);
-    CreateDirectoryA(g_iniPath, nullptr);
-    strcat_s(g_iniPath, "\\ManualGears.ini");
-    if (GetFileAttributesA(g_iniPath) == INVALID_FILE_ATTRIBUTES) {
-        FILE* f = nullptr;
-        if (!fopen_s(&f, g_iniPath, "wb") && f) { fwrite(kDefaultIni, 1, sizeof kDefaultIni - 1, f); fclose(f); }
+    char dir[MAX_PATH], old[MAX_PATH];
+    snprintf(dir, sizeof dir, "%s\\mods", exe);
+    CreateDirectoryA(dir, nullptr);
+    snprintf(old, sizeof old, "%s\\ManualGears.ini", dir);         // where versions before 1.0.3 kept it
+    strcat_s(dir, "\\ManualGears");
+    CreateDirectoryA(dir, nullptr);
+    snprintf(g_iniPath, sizeof g_iniPath, "%s\\ManualGears.ini", dir);
+    if (GetFileAttributesA(g_iniPath) != INVALID_FILE_ATTRIBUTES) return;
+    if (GetFileAttributesA(old) != INVALID_FILE_ATTRIBUTES) {
+        if (MoveFileA(old, g_iniPath)) { Log("settings moved to mods\\ManualGears\\ManualGears.ini"); return; }
+        strcpy_s(g_iniPath, old);                                  // could not move it: keep using it where it is
+        return;
     }
+    FILE* f = nullptr;
+    if (!fopen_s(&f, g_iniPath, "wb") && f) { fwrite(kDefaultIni, 1, sizeof kDefaultIni - 1, f); fclose(f); }
 }
 
 static FILETIME g_iniTime = {};

@@ -13,8 +13,8 @@ In the game
 While manual is on, "MANUAL 3" is shown at the top left (game in a window or borderless).
 Leaving the car or switching manual off gives the automatic gearbox back.
 
-Settings: mods\ManualGears.ini
-------------------------------
+Settings: mods\ManualGears\ManualGears.ini
+------------------------------------------
 The mod reads the file again a few seconds after you save it; no restart needed.
   key_up, key_down, key_toggle   keys and controller buttons; several separated by commas,
                                  for example key_up=PAGEUP, PAD_RB
@@ -37,7 +37,7 @@ a keyboard key in the controller's own app, then use that key here.
 
 Files
 -----
-  mods\ManualGears.asi           the mod (loaded by ViceHook)
-  bin\plugins\ManualGears.asi    the same file (loaded by VISE); only one of the two runs
-  mods\ManualGears.ini           your settings
+  bin\plugins\ManualGears.asi    the mod, when you use VISE
+  mods\ManualGears.asi           the mod, when you use ViceHook (it loads plugins from beside itself)
+  mods\ManualGears\               your settings (ManualGears.ini) and this file
 Log lines start with "ManualGears:" in bin\vise.log (VISE) or mods\ViceHook.log (ViceHook).
