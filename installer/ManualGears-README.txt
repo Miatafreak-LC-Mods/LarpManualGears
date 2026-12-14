@@ -5,13 +5,14 @@ Lets you pick the gear of the car you drive. The car holds that gear until you s
 
 In the game
 -----------
-  Manual on/off   End          (a car starts as an automatic)
+  Manual on/off   End          (stays for every vehicle until you press it again)
   Shift up        Page Up
   Shift down      Page Down
   Reverse         stop, then hold the brake, as without the mod.
                   Driving forwards again starts in 1st.
 While manual is on, "MANUAL 3" is shown at the top left (game in a window or borderless).
-Leaving the car or switching manual off gives the automatic gearbox back.
+Leaving a vehicle gives it its automatic gearbox back; the next one you sit in is manual again
+for as long as manual is on.
 
 Settings: mods\ManualGears\ManualGears.ini
 ------------------------------------------
@@ -20,7 +21,7 @@ The mod reads the file again a few seconds after you save it; no restart needed.
                                  for example key_up=PAGEUP, PAD_RB
                                  held together, joined with +: key_up=PAD_RB+PAD_X
   key_brake                      your keyboard brake key (the left trigger always counts)
-  start                          auto, or manual = manual as soon as you sit in a car
+  start                          the mode when the game starts: auto or manual
   overlay                        on / off: the MANUAL text
   text_x, text_y, text_size      where the text sits and how big it is
   notify                         1 / 0: the message when manual goes on or off

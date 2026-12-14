@@ -34,7 +34,7 @@ static ManualGearsState* OpenState() {
 }
 
 // ---- settings ----------------------------------------------------------------------------------
-static const char kVersion[] = "1.0.3-beta4";
+static const char kVersion[] = "1.0.3-beta5";
 
 // One action's keys and controller buttons: up to four alternatives, any of which triggers it. An alternative is
 // one key or button, or up to three that must be held together (PAD_RB+PAD_X). A code below kPad is a
@@ -117,8 +117,8 @@ static const char kDefaultIni[] =
     "\r\n"
     "; 1 = the mod is active, 0 = it does nothing\r\n"
     "enabled=1\r\n"
-    "; auto = every car starts as an automatic and the toggle key switches to manual\r\n"
-    "; manual = manual as soon as you sit in a car\r\n"
+    "; The mode when the game starts: auto = automatic, manual = manual as soon as you sit in a vehicle.\r\n"
+    "; The on/off key then switches the mode for every vehicle, until you press it again.\r\n"
     "start=auto\r\n"
     "\r\n"
     "key_up=PAGEUP\r\n"
@@ -387,6 +387,9 @@ static void ScriptMain() {
     FindIni();
     LoadIni();
     bool manual = false, backing = false, reversed = false;
+    // The mode the toggle sets. It stays through every vehicle until the toggle is pressed again; the game starts in
+    // the ini's start mode, and changing start in the ini sets it again.
+    bool mode = g_set.startManual, iniStart = g_set.startManual;
     int target = 1, gears = 0;
     Vehicle car{};                 // the vehicle manual mode is holding
     Vehicle lastVeh{};
@@ -403,6 +406,7 @@ static void ScriptMain() {
     for (;;) {
         DWORD now = GetTickCount();
         if (now - lastIni > 2000) { lastIni = now; LoadIni(); }
+        if (g_set.startManual != iniStart) { iniStart = g_set.startManual; mode = iniStart; }
 
         Ped me = PLAYER::PLAYER_PED_ID();
         Vehicle veh = me.valid() ? PED::GET_VEHICLE_PED_IS_USING(me, FALSE) : Vehicle{};
@@ -427,8 +431,12 @@ static void ScriptMain() {
 
         bool wantOn = false;
         if (g_set.enabled && inCar) {
-            if (veh != lastVeh && g_set.startManual) wantOn = true;          // a car you just sat in
-            if (kToggle) { if (manual) { release(true); Log("manual off"); if (g_set.notify) showNotification("Manual gears off"); } else wantOn = true; }
+            if (veh != lastVeh && mode) wantOn = true;                       // a vehicle you just sat in, while the mode is manual
+            if (kToggle) {
+                mode = !manual;                                              // what the press asks for, for this and every later vehicle
+                if (manual) { release(true); Log("manual off, for every vehicle until switched on again"); if (g_set.notify) showNotification("Manual gears off"); }
+                else wantOn = true;
+            }
         }
         lastVeh = veh;
 

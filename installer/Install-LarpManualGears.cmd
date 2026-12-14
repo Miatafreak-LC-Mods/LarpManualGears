@@ -18,7 +18,7 @@ exit /b %ERRORLEVEL%
 # It copies files into the LarpCity folder and nothing else: no downloads, no registry, no admin rights.
 
 $ErrorActionPreference = 'Stop'
-$Version = '1.0.3-beta4'
+$Version = '1.0.3-beta5'
 $Here    = Split-Path -Parent $env:LMG_SELF
 $Files   = Join-Path $Here 'files'
 $Mode    = "$env:LMG_A1".ToLower()
@@ -369,7 +369,7 @@ function Change-Keys($root) {
 function Show-Keys($root, $ini) {
     Say ''
     Say ("Shift up: {0}    Shift down: {1}    Manual on/off: {2}" -f (Get-Ini $ini 'key_up' 'PAGEUP'), (Get-Ini $ini 'key_down' 'PAGEDOWN'), (Get-Ini $ini 'key_toggle' 'END'))
-    Say ("Vehicles start in: {0}    Overlay: {1}" -f $(if ((Get-Ini $ini 'start' 'auto') -ieq 'manual') { 'manual' } else { 'automatic' }), $(if ((Get-Ini $ini 'overlay' 'on') -match '^(off|0)$') { 'off' } else { 'on' }))
+    Say ("The game starts in: {0}    Overlay: {1}" -f $(if ((Get-Ini $ini 'start' 'auto') -ieq 'manual') { 'manual' } else { 'automatic' }), $(if ((Get-Ini $ini 'overlay' 'on') -match '^(off|0)$') { 'off' } else { 'on' }))
     $clashes = @(Get-Clashes $root $ini)
     if ($clashes.Count) {
         Say ''
@@ -424,7 +424,7 @@ function Install($root, $setup) {
     $options = @{}
     if ($setup -eq 'new' -and -not $Quiet) {
         $keys = $(if (YesNo 'Use the default key bindings (Page Up / Page Down to shift, End for manual on/off)? N lets you press your own keys or controller buttons.') { 'default' } else { 'choose' })
-        $options['start'] = $(if (YesNo 'Should every vehicle start in manual mode? N = it starts as an automatic and you switch with the mode selection key.') { 'manual' } else { 'auto' })
+        $options['start'] = $(if (YesNo 'Should the game start in manual mode? N = it starts in automatic. Either way the mode selection key switches it for every vehicle.') { 'manual' } else { 'auto' })
         $options['overlay'] = $(if (YesNo 'Show the gear on screen while manual is on (the "MANUAL 3" text)? Recommended if you don''t have the LarpSpeedometer mod.') { 'on' } else { 'off' })
     }
     if ($setup -eq 'keep' -and -not (Test-Path -LiteralPath (Join-Path $mods 'ManualGears.asi')) -and -not (Test-Path -LiteralPath (Join-Path $root 'bin\plugins\ManualGears.asi'))) {
@@ -440,7 +440,7 @@ function Install($root, $setup) {
         $hookPlugin = Join-Path $mods 'ManualGears.asi'
         if ($hasVise -or (Test-Path -LiteralPath $visePlugin)) { Put (Join-Path $Files 'mods\ManualGears.asi') $visePlugin }
         if ($hasViceHook -or -not $hasVise) { Put (Join-Path $Files 'mods\ManualGears.asi') $hookPlugin }
-        elseif (Test-Path -LiteralPath $hookPlugin) { Remove-Item -LiteralPath $hookPlugin -Force; Say "  removed    $hookPlugin (only ViceHook loads it from there; VISE uses bin\plugins)" }
+        elseif (Test-Path -LiteralPath $hookPlugin) { Remove-Item -LiteralPath $hookPlugin -Force; Say "  removed    $hookPlugin (not needed there: VISE loads the one in bin\plugins)" }
         Move-OldFiles $root
         Put (Join-Path $Files 'mods\ManualGears-README.txt') (Join-Path $mods 'ManualGears\README.txt')
         if (Test-Path -LiteralPath $ini) { Say "  kept       $ini (your settings)" 'DarkGray' }

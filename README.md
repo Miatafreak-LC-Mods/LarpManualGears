@@ -13,7 +13,7 @@
 - **Real gearbox behaviour**: the car runs into the limiter in a low gear and bogs in a tall one; engine sound follows.
 - **Reverse** as without the mod: stop, then hold the brake. Driving forwards again starts in 1st; a plain stop keeps the selected gear.
 - **Overlay**: `MANUAL 3` in a separate layered window on top of the game (windowed or borderless mode); can be switched off.
-- **Automatic restored** when manual is switched off or the vehicle is left.
+- **Manual on/off is a mode**: it stays for every vehicle you enter until you press the key again. A vehicle you leave gets its automatic gearbox back.
 - **Live settings**: `mods\ManualGears\ManualGears.ini` is re-read while the game runs.
 - **Shared state for other mods**: the named mapping `Local\LarpManualGearsState` carries manual on/off, the selected gear and the gear count (`struct ManualGearsState` in [`src/ManualGears.cpp`](src/ManualGears.cpp)).
 
@@ -46,7 +46,7 @@ Downloads are on the [Releases](https://github.com/Miatafreak-LC-Mods/LarpManual
 
 - Finds the LarpCity folder (or asks for it) and refuses to run while the game is open.
 - Menu:
-  - **Install**: installs the mod and asks three yes/no questions: use the default key bindings (No = press your own keys or controller buttons), start every vehicle in manual mode, and show the on-screen overlay.
+  - **Install**: installs the mod and asks three yes/no questions: use the default key bindings (No = press your own keys or controller buttons), start the game in manual mode, and show the on-screen overlay.
   - **Update**: newer files; an existing `ManualGears.ini` is kept as it is.
   - **Change keybindings**: asks you to press the key or controller button for shift up, shift down and manual on/off. Combinations (hold one, press another) and more than one binding per action are possible. It warns when the game or another mod already uses the one you pressed. Works while the game runs.
   - **Uninstall**: removes the mod's files; asks before deleting your settings. Script hooks are never removed.
@@ -84,9 +84,9 @@ Downloads are on the [Releases](https://github.com/Miatafreak-LC-Mods/LarpManual
 | Key | Default | Meaning |
 |---|---|---|
 | `enabled` | `1` | `0` switches the mod off |
-| `start` | `auto` | `manual` = manual as soon as you sit in a car |
+| `start` | `auto` | the mode when the game starts: `auto` or `manual` |
 | `key_up` / `key_down` | `PAGEUP` / `PAGEDOWN` | shift up / down |
-| `key_toggle` | `END` | manual / automatic |
+| `key_toggle` | `END` | manual / automatic, for every vehicle until pressed again |
 | `key_brake` | `S` | keyboard brake key (the left trigger always counts) |
 | `overlay` | `on` | `off` hides the on-screen overlay |
 | `text_x`, `text_y`, `text_size` | `0.02`, `0.03`, `0.028` | overlay position and text height, 0..1 of the game window |
