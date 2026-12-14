@@ -11,14 +11,14 @@ exit /b %ERRORLEVEL%
 
 # LarpCity Manual Gears installer
 #   Double-click:                          menu
-#   Install-LarpManualGears.cmd /install   "<LarpCity folder>" [/quiet]   (asks: default keys or your own; with /quiet, settings stay as they are)
+#   Install-LarpManualGears.cmd /install   "<LarpCity folder>" [/quiet]   (asks about keys, start mode and overlay; with /quiet, settings stay as they are)
 #   Install-LarpManualGears.cmd /update    "<LarpCity folder>" [/quiet]   (keeps your settings)
 #   Install-LarpManualGears.cmd /keys      "<LarpCity folder>"            (choose keys or controller buttons)
 #   Install-LarpManualGears.cmd /uninstall "<LarpCity folder>" [/quiet]   (/quiet keeps your settings)
 # It copies files into the LarpCity folder and nothing else: no downloads, no registry, no admin rights.
 
 $ErrorActionPreference = 'Stop'
-$Version = '1.0.1'
+$Version = '1.0.2'
 $Here    = Split-Path -Parent $env:LMG_SELF
 $Files   = Join-Path $Here 'files'
 $Mode    = "$env:LMG_A1".ToLower()
@@ -133,15 +133,14 @@ function Get-Ini($path, $key, $default) {
     return $value
 }
 
-function Ask($question, $choices) {
+# Every question is answered with Y or N. There is no default: Enter alone asks again.
+function YesNo($question) {
     Say ''
-    Say $question 'White'
-    for ($i = 0; $i -lt $choices.Count; $i++) { Say ("  [{0}] {1}" -f ($i + 1), $choices[$i]) }
     while ($true) {
-        $a = Read-Host ("Choose 1-{0} (Enter = 1)" -f $choices.Count)
-        if (-not "$a".Trim()) { return 1 }
-        $n = 0
-        if ([int]::TryParse($a, [ref]$n) -and $n -ge 1 -and $n -le $choices.Count) { return $n }
+        $a = "$(Read-Host "$question (Y/N)")".Trim()
+        if ($a -match '^(y|yes)$') { return $true }
+        if ($a -match '^(n|no)$') { return $false }
+        Say '  Please type Y or N.' 'Yellow'
     }
 }
 
@@ -320,11 +319,11 @@ function Choose-Keys($root, $ini) {
             if ($picked -contains $name) { continue }
             if ($uses.ContainsKey($name)) {
                 Say ("  {0} is also used by {1}. Both would react to it." -f $name, (($uses[$name] | Select-Object -Unique) -join ', ')) 'Yellow'
-                if ((Ask "Use $name anyway?" @('No, pick another', 'Yes, use it')) -eq 1) { continue }
+                if (-not (YesNo "Use $name anyway? N lets you pick another.")) { continue }
             }
             $picked += $name
             if ($picked.Count -ge 4) { break }
-            if ((Read-Host '  Add another key or button for the same action, for example a controller button as well as a key? [y/N]') -notmatch '^\s*y') { break }
+            if (-not (YesNo 'Add another key or button for the same action, for example a controller button as well as a key?')) { break }
         }
         $chosen[$key] = $(if ($picked.Count) { $picked } else { Split-Bind $current })
     }
@@ -356,6 +355,7 @@ function Change-Keys($root) {
 function Show-Keys($root, $ini) {
     Say ''
     Say ("Shift up: {0}    Shift down: {1}    Manual on/off: {2}" -f (Get-Ini $ini 'key_up' 'PAGEUP'), (Get-Ini $ini 'key_down' 'PAGEDOWN'), (Get-Ini $ini 'key_toggle' 'END'))
+    Say ("Vehicles start in: {0}    Overlay: {1}" -f $(if ((Get-Ini $ini 'start' 'auto') -ieq 'manual') { 'manual' } else { 'automatic' }), $(if ((Get-Ini $ini 'overlay' 'on') -match '^(off|0)$') { 'off' } else { 'on' }))
     $clashes = @(Get-Clashes $root $ini)
     if ($clashes.Count) {
         Say ''
@@ -365,7 +365,7 @@ function Show-Keys($root, $ini) {
     }
 }
 
-# $setup: 'new' (install; asks for default keys or your own), 'keep' (update: settings stay as they are)
+# $setup: 'new' (install; asks for default keys or your own, how vehicles start, and the overlay), 'keep' (update: settings stay as they are)
 #         or 'keys' (install, then ask for keys and controller buttons)
 function Install($root, $setup) {
     foreach ($need in 'mods\ManualGears.asi', 'mods\ManualGears.ini', 'mods\ManualGears-README.txt', 'vicehook\ViceHook.dll') {
@@ -387,8 +387,11 @@ function Install($root, $setup) {
 
     $ini = Join-Path $mods 'ManualGears.ini'
     $keys = $(if ($setup -eq 'keys') { 'choose' } else { 'keep' })
+    $options = @{}
     if ($setup -eq 'new' -and -not $Quiet) {
-        $keys = @('default', 'choose')[(Ask 'Key bindings' @('Default: Page Up / Page Down to shift, End for manual on/off', 'Set them myself: press the key or controller button for each action')) - 1]
+        $keys = $(if (YesNo 'Use the default key bindings (Page Up / Page Down to shift, End for manual on/off)? N lets you press your own keys or controller buttons.') { 'default' } else { 'choose' })
+        $options['start'] = $(if (YesNo 'Should every vehicle start in manual mode? N = it starts as an automatic and you switch with the mode selection key.') { 'manual' } else { 'auto' })
+        $options['overlay'] = $(if (YesNo 'Show the gear on screen while manual is on (the "MANUAL 3" text)? Recommended if you don''t have the LarpSpeedometer mod.') { 'on' } else { 'off' })
     }
     if ($setup -eq 'keep' -and -not (Test-Path -LiteralPath (Join-Path $mods 'ManualGears.asi')) -and -not (Test-Path -LiteralPath (Join-Path $root 'bin\plugins\ManualGears.asi'))) {
         Say 'Manual Gears was not installed here before: this is a new install.' 'Yellow'
@@ -404,6 +407,7 @@ function Install($root, $setup) {
         Put (Join-Path $Files 'mods\ManualGears-README.txt') (Join-Path $mods 'ManualGears-README.txt')
         if (Test-Path -LiteralPath $ini) { Say "  kept       $ini (your settings)" 'DarkGray' }
         else { Put (Join-Path $Files 'mods\ManualGears.ini') $ini }
+        foreach ($o in 'start', 'overlay') { if ($options.ContainsKey($o) -and (Get-Ini $ini $o '') -ne $options[$o]) { Set-Ini $ini $o $options[$o] } }
         if ($keys -eq 'default') {
             foreach ($d in @(@('key_up', 'PAGEUP'), @('key_down', 'PAGEDOWN'), @('key_toggle', 'END'))) { if ((Get-Ini $ini $d[0] '') -ne $d[1]) { Set-Ini $ini $d[0] $d[1] } }
         }
@@ -432,7 +436,7 @@ function Uninstall($root) {
         $ini = Join-Path $mods 'ManualGears.ini'
         if (Test-Path -LiteralPath $ini) {
             $all = $false
-            if (-not $Quiet) { $all = (Read-Host 'Also delete your settings (mods\ManualGears.ini)? [y/N]') -match '^\s*y' }
+            if (-not $Quiet) { $all = YesNo 'Also delete your settings (mods\ManualGears.ini)?' }
             if ($all) { Remove-Item -LiteralPath $ini -Force; Say "  removed    $ini" }
             else { Say "  kept       $ini (your settings)" 'DarkGray' }
         }
@@ -444,7 +448,7 @@ function Uninstall($root) {
 Say "LarpCity Manual Gears $Version" 'Cyan'
 if (-not $Mode) {
     Say ''
-    Say '  [1] Install                 with the default key bindings, or set your own'
+    Say '  [1] Install                 choose key bindings, start mode and overlay'
     Say '  [2] Update                  newer files, your previous settings are kept'
     Say '  [3] Change keybindings      press the key or controller button for each action'
     Say '  [4] Uninstall'

@@ -34,7 +34,7 @@ static ManualGearsState* OpenState() {
 }
 
 // ---- settings ----------------------------------------------------------------------------------
-static const char kVersion[] = "1.0.1";
+static const char kVersion[] = "1.0.2";
 
 // One action's keys and controller buttons: any of them triggers it. A code below kPad is a virtual-key code,
 // kPad + n is controller button n of kPadNames.

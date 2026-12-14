@@ -39,14 +39,14 @@ Downloads are on the [Releases](https://github.com/Miatafreak-LC-Mods/LarpManual
 
 | Option # | Download | Description |
 |---|---|---|
-| 1 | `LarpManualGears-1.0.1-installer.zip` | **Automatic install.** Detects your script hook, installs the mod for it, and adds ViceHook 0.9.0 only if you have no script hook at all. Can set the keys and controller buttons by pressing them.<br><br>Extract the zip and run `Install-LarpManualGears.cmd`. |
-| 2 | `LarpManualGears-1.0.1.zip` | **Manual install.** Mod only; needs VISE (`bin\vise_core.dll`) or ViceHook (`mods\ViceHook.dll`) already installed. |
+| 1 | `LarpManualGears-1.0.2-installer.zip` | **Automatic install.** Detects your script hook, installs the mod for it, and adds ViceHook 0.9.0 only if you have no script hook at all. Can set the keys and controller buttons by pressing them.<br><br>Extract the zip and run `Install-LarpManualGears.cmd`. |
+| 2 | `LarpManualGears-1.0.2.zip` | **Manual install.** Mod only; needs VISE (`bin\vise_core.dll`) or ViceHook (`mods\ViceHook.dll`) already installed. |
 
 ### Option 1: what the installer does
 
 - Finds the LarpCity folder (or asks for it) and refuses to run while the game is open.
 - Menu:
-  - **Install**: installs the mod, then asks for the default key bindings or your own (press the key or button for each action).
+  - **Install**: installs the mod and asks three yes/no questions: use the default key bindings (No = press your own keys or controller buttons), start every vehicle in manual mode, and show the on-screen overlay.
   - **Update**: newer files; an existing `ManualGears.ini` is kept as it is.
   - **Change keybindings**: asks you to press the key or controller button for shift up, shift down and manual on/off. More than one per action is possible. It warns when the game or another mod already uses the one you pressed. Works while the game runs.
   - **Uninstall**: removes the mod's files; asks before deleting your settings. Script hooks are never removed.
