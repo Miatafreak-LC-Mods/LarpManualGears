@@ -18,7 +18,7 @@ exit /b %ERRORLEVEL%
 # It copies files into the LarpCity folder and nothing else: no downloads, no registry, no admin rights.
 
 $ErrorActionPreference = 'Stop'
-$Version = '1.0.2'
+$Version = '1.0.3-beta'
 $Here    = Split-Path -Parent $env:LMG_SELF
 $Files   = Join-Path $Here 'files'
 $Mode    = "$env:LMG_A1".ToLower()
@@ -209,17 +209,19 @@ public static int Pad() {
     return $script:InputReady
 }
 
+# Everything held right now: keyboard keys, then controller buttons.
 function Get-Pressed {
+    $held = @()
     for ($vk = 8; $vk -lt 0xE0; $vk++) {
         if ($vk -ge 0xA0 -and $vk -le 0xA5) { continue }          # left/right Shift, Ctrl, Alt: reported as SHIFT, CTRL, ALT
         if ($vk -eq 0x5B -or $vk -eq 0x5C) { continue }            # Windows keys
-        if ([Lmg.Native]::GetAsyncKeyState($vk) -band 0x8000) { return (Get-KeyName $vk) }
+        if ([Lmg.Native]::GetAsyncKeyState($vk) -band 0x8000) { $held += (Get-KeyName $vk) }
     }
     $pad = [Lmg.Native]::Pad()
-    if ($pad -band 0x10000) { return 'PAD_LT' }
-    if ($pad -band 0x20000) { return 'PAD_RT' }
-    for ($i = 0; $i -lt 16; $i++) { if ($PadBits[$i] -and ($pad -band $PadBits[$i])) { return $PadNames[$i] } }
-    return $null
+    for ($i = 0; $i -lt 16; $i++) { if ($PadBits[$i] -and ($pad -band $PadBits[$i])) { $held += $PadNames[$i] } }
+    if ($pad -band 0x10000) { $held += 'PAD_LT' }
+    if ($pad -band 0x20000) { $held += 'PAD_RT' }
+    return $held
 }
 
 function Clear-Typed {
@@ -230,21 +232,28 @@ function Clear-Typed {
 function Read-Press($prompt) {
     if (-not (Start-Input)) {
         while ($true) {
-            $typed = Read-Host "$prompt Type its name, for example F9 or PAD_RB (Enter = keep)"
+            $typed = Read-Host "$prompt Type its name, for example F9, PAD_RB or PAD_RB+PAD_X (Enter = keep)"
             if (-not "$typed".Trim()) { return $null }
-            $name = Test-KeyName $typed
-            if ($name) { return $name }
+            $parts = @("$typed".Split('+') | ForEach-Object { Test-KeyName $_ })
+            if ($parts.Count -le 3 -and $parts -notcontains $null -and $parts -notcontains 'NONE') { return ($parts -join '+') }
             Say '  That name is not known. Names are listed at the top of mods\ManualGears.ini.' 'Yellow'
         }
     }
     Write-Host "$prompt " -NoNewline -ForegroundColor White
     Write-Host 'Press it now (Esc = keep): ' -NoNewline
-    while (Get-Pressed) { Start-Sleep -Milliseconds 30 }            # whatever is still held from the menu
-    $name = $null
-    while (-not $name) { Start-Sleep -Milliseconds 15; $name = Get-Pressed }
-    while (Get-Pressed) { Start-Sleep -Milliseconds 30 }
+    while (@(Get-Pressed).Count) { Start-Sleep -Milliseconds 30 }   # whatever is still held from the menu
+    # Everything held between the first press and letting go of all of it is one combination, in the order pressed.
+    $combo = @()
+    while ($true) {
+        Start-Sleep -Milliseconds 15
+        $held = @(Get-Pressed)
+        if (-not $held.Count) { if ($combo.Count) { break } else { continue } }
+        foreach ($h in $held) { if ($combo -notcontains $h) { $combo += $h } }
+    }
     Clear-Typed
-    if ($name -eq '0x1B') { Write-Host 'kept'; return $null }
+    if ($combo -contains '0x1B') { Write-Host 'kept'; return $null }
+    if ($combo.Count -gt 3) { Write-Host ($combo -join '+') -NoNewline; Say '   too many at once: three is the most. Try again.' 'Yellow'; return (Read-Press $prompt) }
+    $name = $combo -join '+'
     Write-Host $name -ForegroundColor Green
     return $name
 }
@@ -305,6 +314,7 @@ function Choose-Keys($root, $ini) {
     Say '  - Extra paddles (Xbox Elite, back buttons) are not buttons of their own. Map the paddle to a keyboard key'
     Say '    in the controller''s own app first, then press the paddle here.'
     Say '  - The left trigger is the brake and reverse; do not use it for shifting.'
+    Say '  - Two or three together (for example RB + X): hold the first, press the others, then let go of all of them.'
     $chosen = @{}
     foreach ($a in @(@('key_up', 'PAGEUP', 'Shift up'), @('key_down', 'PAGEDOWN', 'Shift down'), @('key_toggle', 'END', 'Manual on/off'))) {
         $key = $a[0]; $current = Get-Ini $ini $key $a[1]

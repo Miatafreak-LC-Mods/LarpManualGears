@@ -9,7 +9,7 @@
 ## Features
 
 - **Shift up / shift down / manual on-off** on keys or controller buttons. Defaults: Page Up, Page Down, End.
-- **Controller buttons** (`PAD_A`, `PAD_RB`, d-pad, triggers, ...) read through the script hook, or XInput when the hook has no pad API. Several keys and buttons can share one action.
+- **Controller buttons** (`PAD_A`, `PAD_RB`, d-pad, triggers, ...) read through the script hook, or XInput when the hook has no pad API. Several keys and buttons can share one action, and an action can need two or three held together (`PAD_RB+PAD_X`).
 - **Real gearbox behaviour**: the car runs into the limiter in a low gear and bogs in a tall one; engine sound follows.
 - **Reverse** as without the mod: stop, then hold the brake. Driving forwards again starts in 1st; a plain stop keeps the selected gear.
 - **Overlay**: `MANUAL 3` in a separate layered window on top of the game (windowed or borderless mode); can be switched off.
@@ -35,7 +35,7 @@
 
 ### Which download
 
-Downloads are on the [Releases](https://github.com/Miatafreak-LC-Mods/LarpManualGears/releases) page.
+Downloads are on the [Releases](https://github.com/Miatafreak-LC-Mods/LarpManualGears/releases) page. Button combinations (`PAD_RB+PAD_X`) are in the 1.0.3 beta there; the table lists the stable release.
 
 | Option # | Download | Description |
 |---|---|---|
@@ -48,7 +48,7 @@ Downloads are on the [Releases](https://github.com/Miatafreak-LC-Mods/LarpManual
 - Menu:
   - **Install**: installs the mod and asks three yes/no questions: use the default key bindings (No = press your own keys or controller buttons), start every vehicle in manual mode, and show the on-screen overlay.
   - **Update**: newer files; an existing `ManualGears.ini` is kept as it is.
-  - **Change keybindings**: asks you to press the key or controller button for shift up, shift down and manual on/off. More than one per action is possible. It warns when the game or another mod already uses the one you pressed. Works while the game runs.
+  - **Change keybindings**: asks you to press the key or controller button for shift up, shift down and manual on/off. Combinations (hold one, press another) and more than one binding per action are possible. It warns when the game or another mod already uses the one you pressed. Works while the game runs.
   - **Uninstall**: removes the mod's files; asks before deleting your settings. Script hooks are never removed.
 - Script hook handling: VISE found, or ViceHook found: left as it is. Neither found: ViceHook 0.9.0 is added. A second script hook is never installed.
 - After installing it lists keys that something else also uses.
@@ -92,6 +92,7 @@ Downloads are on the [Releases](https://github.com/Miatafreak-LC-Mods/LarpManual
 - Key names: `PAGEUP PAGEDOWN END HOME INSERT DELETE UP DOWN LEFT RIGHT SPACE TAB PAUSE`, `F1`..`F24`, `NUM0`..`NUM9`, `NUMADD NUMSUBTRACT NUMMULTIPLY NUMDIVIDE`, `LBRACKET RBRACKET BACKSLASH SLASH COMMA PERIOD MINUS PLUS`, a letter or digit, or a virtual-key code such as `0x21`.
 - Button names: `PAD_A PAD_B PAD_X PAD_Y PAD_LB PAD_RB PAD_LT PAD_RT PAD_UP PAD_DOWN PAD_LEFT PAD_RIGHT PAD_L3 PAD_R3 PAD_START PAD_BACK`.
 - Several per action, separated by commas: `key_up=PAGEUP, PAD_RB`. `NONE` = nothing.
+- Held together, joined with `+`: `key_up=PAD_RB+PAD_X` (hold RB, press X). Up to three keys or buttons per combination. When two actions are pressed at once, the one with more keys held wins, so `PAD_RB+PAD_X` and plain `PAD_X` can be bound to different actions.
 - A controller button keeps its function in the game. Extra paddles (Xbox Elite, back buttons) are not separate buttons: map the paddle to a keyboard key in the controller's own app and bind that key.
 
 ### Troubleshooting
@@ -109,6 +110,7 @@ Downloads are on the [Releases](https://github.com/Miatafreak-LC-Mods/LarpManual
 - Requires Visual Studio 2022 (C++, x64).
 - Place the ViceHook SDK in `sdk\` (`sdk\inc\*.h`, `sdk\lib\ViceHook.lib`).
 - `build.cmd` builds `build\ManualGears.asi`.
+- `test\run.cmd` builds and runs the checks of the binding parser.
 - `tools\package.ps1 -ViceHook <folder with ViceHook.dll and ViceHook-LICENSE.txt>` builds the release zips into `dist\`.
 
 ## License

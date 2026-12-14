@@ -34,12 +34,13 @@ static ManualGearsState* OpenState() {
 }
 
 // ---- settings ----------------------------------------------------------------------------------
-static const char kVersion[] = "1.0.2";
+static const char kVersion[] = "1.0.3-beta";
 
-// One action's keys and controller buttons: any of them triggers it. A code below kPad is a virtual-key code,
-// kPad + n is controller button n of kPadNames.
+// One action's keys and controller buttons: up to four alternatives, any of which triggers it. An alternative is
+// one key or button, or up to three that must be held together (PAD_RB+PAD_X). A code below kPad is a
+// virtual-key code, kPad + n is controller button n of kPadNames.
 static const int kPad = 0x1000;
-struct Bind { int n; int code[4]; };
+struct Bind { int n; int len[4]; int code[4][3]; };
 static const char* const kPadNames[] = { "PAD_UP", "PAD_DOWN", "PAD_LEFT", "PAD_RIGHT", "PAD_START", "PAD_BACK", "PAD_L3", "PAD_R3",
                                          "PAD_LB", "PAD_RB", "PAD_LT", "PAD_RT", "PAD_A", "PAD_B", "PAD_X", "PAD_Y" };
 // the XINPUT_GAMEPAD_* bit of each name; 0 = a trigger
@@ -48,8 +49,8 @@ static const WORD kPadBits[] = { 0x0001, 0x0002, 0x0004, 0x0008, 0x0010, 0x0020,
 struct Settings {
     bool enabled = true;
     bool startManual = false;      // true: manual as soon as you sit in a car
-    Bind keyUp = {1, {VK_PRIOR}}, keyDown = {1, {VK_NEXT}}, keyToggle = {1, {VK_END}}, keyBrake = {1, {'S'}};
-    char keyText[3][48] = {"PAGEUP", "PAGEDOWN", "END"};   // as written in the ini, for the log
+    Bind keyUp = {1, {1}, {{VK_PRIOR}}}, keyDown = {1, {1}, {{VK_NEXT}}}, keyToggle = {1, {1}, {{VK_END}}}, keyBrake = {1, {1}, {{'S'}}};
+    char keyText[3][96] = {"PAGEUP", "PAGEDOWN", "END"};   // as written in the ini, for the log
     int  indicator = 1;            // 0 off, 1 text while manual is on
     float textX = 0.02f, textY = 0.03f, textSize = 0.028f;
     bool notify = true;            // a short message when manual goes on or off
@@ -80,15 +81,21 @@ static int ParseKey(const char* s) {
     if (u[0] == '0' && u[1] == 'X') { int v = (int)strtol(u, nullptr, 16); if (v > 0 && v < 256) return v; }
     return -1;
 }
-// "RBRACKET, PAD_RB": up to four keys or buttons, any of which counts. False when a name is not understood.
+// "PAGEUP, PAD_RB+PAD_X": up to four alternatives separated by commas; a + joins keys or buttons that must be held
+// together. False when a name is not understood.
 static bool ParseBind(const char* s, Bind* out) {
     Bind b = {};
-    char buf[128]; strncpy_s(buf, s, _TRUNCATE);
+    char buf[160]; strncpy_s(buf, s, _TRUNCATE);
     char* next = nullptr;
     for (char* t = strtok_s(buf, ",", &next); t; t = strtok_s(nullptr, ",", &next)) {
-        const int k = ParseKey(t);
-        if (k < 0) return false;
-        if (k > 0 && b.n < 4) b.code[b.n++] = k;
+        int codes[3], len = 0;
+        char* nextPart = nullptr;
+        for (char* part = strtok_s(t, "+", &nextPart); part; part = strtok_s(nullptr, "+", &nextPart)) {
+            const int k = ParseKey(part);
+            if (k < 0 || len >= 3) return false;
+            if (k > 0) codes[len++] = k;
+        }
+        if (len && b.n < 4) { b.len[b.n] = len; for (int i = 0; i < len; i++) b.code[b.n][i] = codes[i]; b.n++; }
     }
     *out = b;
     return true;
@@ -102,6 +109,7 @@ static const char kDefaultIni[] =
     "; Buttons: PAD_A PAD_B PAD_X PAD_Y PAD_LB PAD_RB PAD_LT PAD_RT PAD_UP PAD_DOWN PAD_LEFT PAD_RIGHT\r\n"
     ";          PAD_L3 PAD_R3 PAD_START PAD_BACK. A button keeps what it already does in the game.\r\n"
     "; Several can share an action, separated by commas: key_up=PAGEUP, PAD_RB.  NONE = nothing.\r\n"
+    "; Held together, joined with +: key_up=PAD_RB+PAD_X (hold RB, press X). Up to three per combination.\r\n"
     "; Extra paddles (Elite, back buttons) are not buttons of their own: map them to a key or a button\r\n"
     "; in the controller's own app and use that here.\r\n"
     "\r\n"
@@ -285,18 +293,24 @@ static void ReadPad() {
     }
     g_pad = pad;
 }
-static bool BindDown(const Bind& b) {
-    for (int i = 0; i < b.n; i++) {
-        const int c = b.code[i];
-        if (c < kPad) { if (KeyDown(c)) return true; continue; }
-        const int n = c - kPad;
-        if (n == 10) { if (g_pad.leftTrigger > 120) return true; }
-        else if (n == 11) { if (g_pad.rightTrigger > 120) return true; }
-        else if (g_pad.buttons & kPadBits[n]) return true;
-    }
-    return false;
+static bool CodeDown(int c) {
+    if (c < kPad) return KeyDown(c);
+    const int n = c - kPad;
+    if (n == 10) return g_pad.leftTrigger > 120;
+    if (n == 11) return g_pad.rightTrigger > 120;
+    return (g_pad.buttons & kPadBits[n]) != 0;
 }
-static bool BrakeHeld() { return BindDown(g_set.keyBrake) || g_pad.leftTrigger > 80; }
+// How many keys and buttons the action's largest held alternative has; 0 = the action is not pressed.
+static int BindDown(const Bind& b) {
+    int best = 0;
+    for (int i = 0; i < b.n; i++) {
+        bool all = true;
+        for (int k = 0; k < b.len[i]; k++) if (!CodeDown(b.code[i][k])) { all = false; break; }
+        if (all && b.len[i] > best) best = b.len[i];
+    }
+    return best;
+}
+static bool BrakeHeld() { return BindDown(g_set.keyBrake) > 0 || g_pad.leftTrigger > 80; }
 
 // ---- the gearbox ---------------------------------------------------------------------------------
 static void SetRange(Vehicle veh, int highest, int lowest) { vh::invoke<void>(kSetGearRange, veh, highest, lowest); }
@@ -328,7 +342,11 @@ static void ScriptMain() {
         const bool inCar = veh.valid();
         const bool focus = GameHasFocus();
         ReadPad();
-        const bool kUp = up.hit(focus && BindDown(g_set.keyUp)), kDown = down.hit(focus && BindDown(g_set.keyDown)), kToggle = toggle.hit(focus && BindDown(g_set.keyToggle));
+        // Of the three actions only the one with the most keys held counts: with up = PAD_RB+PAD_X and down = PAD_X,
+        // holding both shifts up only.
+        const int dUp = focus ? BindDown(g_set.keyUp) : 0, dDown = focus ? BindDown(g_set.keyDown) : 0, dToggle = focus ? BindDown(g_set.keyToggle) : 0;
+        const int most = dUp > dDown ? (dUp > dToggle ? dUp : dToggle) : (dDown > dToggle ? dDown : dToggle);
+        const bool kUp = up.hit(dUp > 0 && dUp == most), kDown = down.hit(dDown > 0 && dDown == most), kToggle = toggle.hit(dToggle > 0 && dToggle == most);
 
         if (manual && (!inCar || veh != car || !g_set.enabled)) {            // got out, changed cars, or switched off in the ini
             const bool there = car.valid() && ENTITY::DOES_ENTITY_EXIST(car);

@@ -18,6 +18,7 @@ Settings: mods\ManualGears.ini
 The mod reads the file again a few seconds after you save it; no restart needed.
   key_up, key_down, key_toggle   keys and controller buttons; several separated by commas,
                                  for example key_up=PAGEUP, PAD_RB
+                                 held together, joined with +: key_up=PAD_RB+PAD_X
   key_brake                      your keyboard brake key (the left trigger always counts)
   start                          auto, or manual = manual as soon as you sit in a car
   overlay                        on / off: the MANUAL text
